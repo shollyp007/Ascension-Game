@@ -55,6 +55,16 @@ namespace Ascension
 
         GameHUD hud; string holdId; float holdNeed = 1f; DesertDressing dressing;
 
+        // Full-body interaction on a computer (webcam + microphone + Windows speech). All optional: keys stand in.
+        BodyTracker bodyT; BreathSensor breath;
+        bool Tracking => bodyT && bodyT.Running && bodyT.HasBody;
+        static bool Key(System.Func<UnityEngine.InputSystem.Keyboard, UnityEngine.InputSystem.Controls.KeyControl> k, bool held = false)
+        { var kb = UnityEngine.InputSystem.Keyboard.current; return kb != null && (held ? k(kb).isPressed : k(kb).wasPressedThisFrame); }
+        Transform shieldRoot; Light shieldLight; float shieldK, dodgeX, baseX, stormCalm, burnK;
+        int stepsAtStart, shieldBlocks, dodges;
+        readonly System.Collections.Generic.HashSet<string> featSeen = new System.Collections.Generic.HashSet<string>();
+        void FeatOnce(string name, string level = "BASIC") { if (featSeen.Add(name)) Feat(name, level); }
+
         // Stats for the journal
         float walkTime, focusTime; int cries;
 
@@ -101,6 +111,10 @@ namespace Ascension
                 if (prompt) prompt.GetComponent<Renderer>().enabled = false;
                 if (gaze.reticle) gaze.reticle.gameObject.SetActive(false);
                 var cam = gaze.GetComponent<Camera>(); if (cam) cam.farClipPlane = Mathf.Max(cam.farClipPlane, 600f);
+                // The player's body, breath and voice become controllers.
+                bodyT = BodyTracker.Create();
+                breath = BreathSensor.Create();
+                if (!GetComponent<PcSpeech>()) gameObject.AddComponent<PcSpeech>();
             }
             // More life in the world: dunes, rocks, scrub, mountains, Greyhaven behind you, blowing sand, a wooden plank.
             dressing = DesertDressing.Build(desert, rig.position, plank, desertFloor);
@@ -184,6 +198,15 @@ namespace Ascension
         // The phone prompts talk about gaze and taps; on a computer, name the mouse and the keys.
         static string PcHint(string h)
         {
+            var bt = BodyTracker.Instance;
+            if (bt && bt.Running)
+                switch (h)
+                {
+                    case "Look down at the plank (hold) or tap": return "NOD YES to step onto the plank  (or look down and press SPACE)";
+                    case "You are sinking. Cry out: look up and hold, or tap": return "You are sinking! REACH ONE ARM UP for His hand, or say \"Lord, save me!\"  (SPACE)";
+                    case "You are going under! Cry out: \"Lord, save me!\"": return "You are going under! REACH UP now, or cry out \"Lord, save me!\"  (SPACE)";
+                    case "Look back to the Light... or cry out": return "Turn back to the Light... or reach up for His hand";
+                }
             switch (h)
             {
                 case "Look at Mara": return "Move the MOUSE to look at Mara";
@@ -229,6 +252,7 @@ namespace Ascension
             yield return Line("Mara: There is a word I want you to learn. Metanoia. A changed mind.", 4.5f);
             yield return Line("Mara: It means to turn. To turn from fear... to trust.", 4f);
             yield return Line("Mara: Trust is not a feeling, John. It is a step.", 3.5f);
+            yield return Pray();
 
             plank.gameObject.SetActive(true);
             Feat("Hide and show + Scale up: the plank appears and grows");
@@ -240,11 +264,13 @@ namespace Ascension
 
             Objective("Step onto the plank");
             Say("Mara: Step onto it, John.", "Look down at the plank (hold) or tap"); Hold("plank", stepDwell);
-            voice.Begin(); voiceYes = false;
-            while (!(gaze.Holding("plank", stepDwell) || voiceYes ||
+            voice.Begin(); voiceYes = false; if (bodyT) bodyT.ConsumeNod();
+            bool nodded = false;
+            while (!(gaze.Holding("plank", stepDwell) || voiceYes || (nodded = bodyT && bodyT.ConsumeNod()) ||
                      (gaze.ActionPressedThisFrame && (gaze.LookingAt("plank") || (hud && gaze.transform.forward.y < -0.25f)))))
                 yield return null;
             Hold(null, 1f);
+            if (nodded) FeatOnce("Head gesture (webcam AI): nod YES and John steps out", "ADVANCED");
             Feat("Move an object to a target spot: John steps onto the plank");
 
             Say("", "");
@@ -305,6 +331,7 @@ namespace Ascension
             // ---------------- Peace, be still ----------------
             shake.armed = false; voice.End();
             Say("", ""); Objective(""); if (hud) hud.SetFaith(false);
+            if (breath && breath.Running) yield return BreatheCalm();
             if (sfxSrc) sfxSrc.PlayOneShot(peace, 0.7f);
             float s0 = storm.storm;
             yield return Line("Mara: Peace, be still.", 1f);
@@ -326,6 +353,7 @@ namespace Ascension
             Say("JOURNAL  ·  The Test of Faith\n\n" +
                 $"Eyes on the Light: {pct:0}% of the walk\n" +
                 $"Times you cried out: {cries}\n" +
+                (bodyT && bodyT.Running ? $"Steps you walked: {bodyT.Steps - stepsAtStart}   ·   Fire blocked by your shield: {shieldBlocks}\n" : "") +
                 $"Time on the water: {m}:{sec:00}\n\n" +
                 "Matthew 14:29-31  ·  Isaiah 26:3  ·  Mark 4:39\n" +
                 "<size=38>Scripture taken from the New King James Version. Copyright 1982 by Thomas Nelson.\nUsed by permission. All rights reserved.</size>",
@@ -348,6 +376,8 @@ namespace Ascension
             float progress = 0f, focusS = 0f, upHold = 0f, rescueT = 0f;
             sink = 0f; rescuing = false; inWalk = true; voiceCry = false;
             shake.Consume(); shake.armed = true;   // from here, a fearful head shake puts John under
+            baseX = rig.position.x; dodgeX = 0f; stormCalm = 0f;
+            if (bodyT) { bodyT.ConsumeReach(); bodyT.ConsumeShake(); bodyT.ConsumeNod(); stepsAtStart = bodyT.Steps; }
             int creaturesSent = 0; float lastCreatureAt = -100f; bool warned = false;
 
             while (progress < 1f)
@@ -362,7 +392,13 @@ namespace Ascension
                 if (focus > 0.5f) focusTime += dt;
 
                 upHold = c.forward.y > 0.6f ? upHold + dt : 0f;
-                bool cry = !rescuing && sink > 0.2f && (upHold >= cryHold || gaze.ActionPressedThisFrame || voiceCry);
+                bool reachNow = bodyT && bodyT.ConsumeReach();
+                bool cry = !rescuing && sink > 0.2f && (upHold >= cryHold || gaze.ActionPressedThisFrame || voiceCry || reachNow);
+                if (cry && reachNow) FeatOnce("Body tracking (webcam AI): reach up and take His hand", "ADVANCED");
+                if (cry && voiceCry) FeatOnce("Speech recognition: you cry out \"Lord, save me!\"", "ADVANCED");
+                // A fearful head shake (seen by the webcam) only counts once John is already afraid.
+                if (bodyT && bodyT.ConsumeShake() && sink > 0.2f && !rescuing && !fallen) { FeatOnce("Head gesture (webcam AI): shaking your head in fear"); OnHeadShake(); }
+                if (bodyT && bodyT.ConsumeNod() && !rescuing) { FeatOnce("Head gesture (webcam AI): nod YES, Mara answers"); Reply("trust", "Mara: Then walk, John. He is holding you.", 3.5f); }
                 voiceCry = false;
                 if (cry)
                 {
@@ -391,13 +427,40 @@ namespace Ascension
                 else if (focusS > 0.5f) sink = Mathf.Max(0f, sink - dt * 0.3f);
                 else sink = Mathf.Min(1f, sink + dt * 0.11f * (1f - focusS));
 
+                // On a computer with a webcam, John only moves while the player walks in place.
+                bool body = Tracking;
+                float stepK = body ? (bodyT.Stepping ? 1f : 0f) : 1f;
+                if (body && bodyT.Stepping && focusS > 0.5f) FeatOnce("Body tracking (webcam AI): walk in place to walk on the water", "ADVANCED");
                 if (!rescuing && focusS > 0.5f && sink < 0.55f)
-                    progress = Mathf.Min(1f, progress + walkSpeed * (1f - sink) * dt / total);
+                    progress = Mathf.Min(1f, progress + walkSpeed * (1f - sink) * stepK * dt / total);
+
+                // Fire: raise both arms for the shield of faith, or lean out of the way.
+                FlyingCreature fire = null;
+                foreach (var fc in creatures) if (fc && fc.Breathing && Vector3.Distance(fc.transform.position, c.position) < 45f) fire = fc;
+                bool shieldUp = (body && bodyT.ShieldUp) || Key(k => k.sKey, true);
+                float lean = body ? bodyT.Lean : 0f;
+                dodgeX = Mathf.MoveTowards(dodgeX, lean * 0.8f, dt * 2f);
+                bool dodging = Mathf.Abs(lean) > 0.35f;
+                UpdateShield(shieldUp, fire, dt);
+                bool burning = false;
+                if (fire)
+                {
+                    if (shieldUp) { if (FeatSeenAdd("shield")) shieldBlocks++; FeatOnce("Body tracking (webcam AI): raise both arms, the shield of faith stops the fire", "ADVANCED"); }
+                    else if (dodging) { FeatOnce("Body tracking (webcam AI): lean your body to dodge the flames"); }
+                    else if (!rescuing) { burning = true; sink = Mathf.Min(1f, sink + dt * 0.12f); }
+                }
+                else featSeen.Remove("shield");
+                burnK = Mathf.MoveTowards(burnK, burning ? 1f : 0f, dt * (burning ? 3f : 1.5f));
+
+                // Breath: a slow breath out calms the storm and steadies John.
+                bool calmBreath = breath && breath.BreathHeld > 1.2f;
+                if (calmBreath && !rescuing) { sink = Mathf.Max(0f, sink - dt * 0.15f); FeatOnce("Microphone: breathe out slowly to calm the storm", "ADVANCED"); }
+                stormCalm = Mathf.MoveTowards(stormCalm, calmBreath ? 0.35f : 0f, dt * (calmBreath ? 0.25f : 0.08f));
 
                 float z = Mathf.Lerp(startZ, endZ, progress);
-                rig.position = new Vector3(rig.position.x, 0f, z);
+                rig.position = new Vector3(baseX + dodgeX, 0f, z);
                 water.levelOffset = sink * 1.5f;   // the sea rises; the camera never drops
-                storm.storm = Mathf.Lerp(1f, 0.6f, progress);
+                storm.storm = Mathf.Max(0.15f, Mathf.Lerp(1f, 0.6f, progress) - stormCalm);
                 water.storm = storm.storm;
 
                 Vector3 maraTarget = rescuing ? new Vector3(rig.position.x - 1.0f, 0f, z + 1.7f)
@@ -406,21 +469,106 @@ namespace Ascension
                 mara.position = Vector3.MoveTowards(mara.position, maraTarget, dt * (rescuing ? 3.5f : 1.5f));
 
                 float fear = Mathf.Max(sink, (1f - focusS) * 0.5f);
-                if (vignette) vignette.intensity.value = 0.2f + 0.4f * fear;
+                if (vignette)
+                {
+                    vignette.intensity.value = 0.2f + 0.4f * Mathf.Max(fear, burnK * 0.8f);
+                    vignette.color.overrideState = true;
+                    vignette.color.value = Color.Lerp(Color.black, new Color(0.9f, 0.32f, 0.05f), burnK);
+                }
                 if (heartSrc) heartSrc.volume = Mathf.Clamp01(sink * 1.3f) * 0.7f;
 
                 if (hud) hud.SetFaith(true, 1f - sink, progress);
                 if (rescuing) Say(null, "");
+                else if (fire && !shieldUp && !dodging && hud) Say(null, body ? "FIRE! Raise BOTH ARMS for the shield of faith, or lean away  (or hold S)" : "FIRE! Hold S to raise the shield of faith");
                 else if (fallDeadline > 0f) Say(null, "You are going under! Cry out: \"Lord, save me!\"");
                 else if (sink >= 0.55f) Say(null, "You are sinking. Cry out: look up and hold, or tap");
                 else if (sink > 0.2f) Say(null, "Look back to the Light... or cry out");
                 else if (focusS < 0.5f) Say(null, "Eyes on the Light");
+                else if (body && !bodyT.Stepping && hud) Say(null, "WALK IN PLACE to walk on the water  (keep the Light in the centre)");
                 else Say(null, "");
 
                 yield return null;
             }
             water.levelOffset = 0f; inWalk = false;
+            UpdateShield(false, null, 1f); burnK = 0f;
+            if (vignette) vignette.color.value = Color.black;
             foreach (var c in creatures) if (c) c.FleeNow();
+        }
+
+        bool FeatSeenAdd(string k) => featSeen.Add(k);
+
+        // Before the first step, John prays: hands folded in front of the chest (webcam), or P.
+        IEnumerator Pray()
+        {
+            Objective("Pray with Mara");
+            bool body = bodyT && bodyT.Running;
+            if (bodyT) bodyT.ConsumePray();
+            Say("Mara: Before you step, pray with me, John. Fold your hands.",
+                body ? "FOLD YOUR HANDS together in front of your chest to pray  (or press P)" : (hud ? "Press P to pray" : "Tap to pray"));
+            float t = 0f, limit = hud ? 25f : 8f; bool byBody = false;
+            while (t < limit)
+            {
+                t += Time.deltaTime;
+                if (bodyT && bodyT.ConsumePray()) { byBody = true; break; }
+                if (Key(k => k.pKey) || (!hud && gaze.ActionPressedThisFrame)) break;
+                if (hud && bodyT) hud.SetHold(Mathf.Clamp01(bodyT.PrayHeld / 1.2f));
+                yield return null;
+            }
+            if (hud) hud.SetHold(0f);
+            if (sfxSrc) sfxSrc.PlayOneShot(chime, 0.6f);
+            if (byBody) FeatOnce("Body tracking (webcam AI): fold your hands to pray", "ADVANCED");
+            body = false;
+            yield return Line("Mara: Amen. He hears you.", 2.5f);
+        }
+
+        // "Peace, be still": the player's own slow breath calms the storm (microphone), or hold E.
+        IEnumerator BreatheCalm()
+        {
+            Objective("Breathe: calm the storm");
+            Say("Mara: Breathe with me, John. Slowly... in, and out.", "Breathe OUT slowly and steadily into the microphone  (or hold E)");
+            float calm = 0f, t = 0f, s0 = storm.storm;
+            while (calm < 3f && t < 15f)
+            {
+                t += Time.deltaTime;
+                bool b = (breath && breath.BreathHeld > 0.4f) || Key(k => k.eKey, true);
+                if (b) { calm += Time.deltaTime; FeatOnce("Microphone: breathe out slowly to calm the storm", "ADVANCED"); }
+                storm.storm = Mathf.Lerp(s0, s0 * 0.45f, calm / 3f);
+                water.storm = storm.storm;
+                if (hud) hud.SetHold(calm / 3f);
+                yield return null;
+            }
+            if (hud) hud.SetHold(0f);
+        }
+
+        // The shield of faith: a disc of golden light in front of John while both arms are raised.
+        void UpdateShield(bool up, FlyingCreature fire, float dt)
+        {
+            if (!shieldRoot)
+            {
+                shieldRoot = new GameObject("Shield of Faith").transform;
+                shieldRoot.SetParent(gaze.transform, false);
+                shieldRoot.localPosition = new Vector3(0f, -0.08f, 0.9f);
+                var gold = new Material(Shader.Find("Sprites/Default")) { color = new Color(1f, 0.82f, 0.42f, 0.32f), renderQueue = 3050 };
+                var bright = new Material(Shader.Find("Sprites/Default")) { color = new Color(1f, 0.9f, 0.6f, 0.85f), renderQueue = 3051 };
+                Transform Part(PrimitiveType t, Material m, Vector3 pos, Vector3 scale, Vector3 rot)
+                {
+                    var g = GameObject.CreatePrimitive(t); Destroy(g.GetComponent<Collider>());
+                    g.transform.SetParent(shieldRoot, false); g.transform.localPosition = pos; g.transform.localScale = scale; g.transform.localEulerAngles = rot;
+                    var r = g.GetComponent<Renderer>(); r.sharedMaterial = m; r.shadowCastingMode = ShadowCastingMode.Off; return g.transform;
+                }
+                Part(PrimitiveType.Cylinder, gold, Vector3.zero, new Vector3(0.62f, 0.004f, 0.62f), new Vector3(90f, 0f, 0f));
+                Part(PrimitiveType.Cube, bright, new Vector3(0f, 0f, -0.006f), new Vector3(0.05f, 0.42f, 0.004f), Vector3.zero);
+                Part(PrimitiveType.Cube, bright, new Vector3(0f, 0.06f, -0.006f), new Vector3(0.3f, 0.05f, 0.004f), Vector3.zero);
+                shieldLight = new GameObject("Shield Light").AddComponent<Light>();
+                shieldLight.transform.SetParent(shieldRoot, false); shieldLight.transform.localPosition = new Vector3(0f, 0f, 0.3f);
+                shieldLight.type = LightType.Point; shieldLight.color = new Color(1f, 0.8f, 0.45f); shieldLight.range = 6f; shieldLight.shadows = LightShadows.None;
+                shieldRoot.localScale = Vector3.zero;
+            }
+            shieldK = Mathf.MoveTowards(shieldK, up ? 1f : 0f, dt * (up ? 6f : 3f));
+            float pulse = fire && up ? 1f + 0.06f * Mathf.Sin(Time.time * 30f) : 1f;
+            shieldRoot.localScale = Vector3.one * Mathf.SmoothStep(0f, 1f, shieldK) * pulse;
+            shieldRoot.gameObject.SetActive(shieldK > 0.01f);
+            if (shieldLight) shieldLight.intensity = shieldK * (fire && up ? 4f : 1.5f);
         }
 
         IEnumerator RescueLines()
@@ -428,6 +576,11 @@ namespace Ascension
             yield return Line("John: Lord, save me!", 1.8f);
             yield return Line("Mara: (taking your hand) O you of little faith, why did you doubt?", 3.5f);
             yield return Line("Mara: Look to the Light again.", 2.5f);
+            if (breath && breath.Running && featSeen.Add("breath-invite"))
+            {
+                Say("Mara: Breathe, John. Slowly. Let your heart be still.", "Breathe out slowly into the microphone: the storm will ease");
+                yield return new WaitForSeconds(3.5f);
+            }
             Say("", null);
         }
 

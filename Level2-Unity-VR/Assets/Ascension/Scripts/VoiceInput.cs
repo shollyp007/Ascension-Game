@@ -41,7 +41,7 @@ namespace Ascension
             phrase = null; return false;
         }
 
-        void Push(string s) { if (!string.IsNullOrEmpty(s)) lock (gate) heard.Enqueue(s.ToLowerInvariant()); }
+        public void Push(string s) { if (!string.IsNullOrEmpty(s)) lock (gate) heard.Enqueue(s.ToLowerInvariant()); }
 
         void Update()
         {

@@ -178,3 +178,11 @@ Built and tested in the Unity editor (Play mode, no errors). All added at runtim
   layers "JawOpen" on the jaw bone (weight = jaw open amount), and emits fire from an unscaled "Fire Origin" that follows the snout (bone scale broke particles).
   The old vertex-bending path is still there for static meshes.
 - New editor/PC test key **B**: a creature (dragon, then pterosaur) hovers in front of John and breathes fire twice; good for the demo video.
+
+
+## 20. Full-body interaction on PC (8 Dec 2026)
+- Lecturer asked for more human-to-game interaction. Demo hardware: PC + webcam.
+- Scripts/BodyTracker.cs: WebCamTexture + BlazePose (Resources/BodyTracking/*.onnx + anchors csv; BlazeUtils.cs and Resources/ComputeShaders/ImageTransform.compute from Unity's Inference Engine sample; com.unity.ai.inference 2.6.1, GPUCompute). Gestures: Stepping/Steps, ShieldUp, Lean, Reaching, Praying, nod/shake. Mirror view bottom-right; W hide, J next camera; skips virtual cameras (this PC: NDI x4, vMix x8, OBS; the real one is "FHD Webcam"). Writes webcams.txt to persistentDataPath. Testing aid: persistentDataPath/pose_test.jpg replaces the webcam (now renamed .off).
+- BreathSensor.cs (microphone, steady breath out) and PcSpeech.cs (Windows KeywordRecognizer -> VoiceInput.Push).
+- Level2Sequence: Pray() before the plank (P), nod = step (4), walk only while walking in place (when a body is tracked), fire -> shield (S) / lean dodge / burn (orange vignette + sinking), reach = cry out, webcam head shake when afraid = fall path, BreatheCalm() before "Peace, be still" (E); journal shows steps and fire blocked.
+- New Mara lines are subtitles only (no recorded voice yet): pray / Amen / breathe lines.

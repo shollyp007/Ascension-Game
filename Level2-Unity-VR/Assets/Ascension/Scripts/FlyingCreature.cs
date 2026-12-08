@@ -22,6 +22,7 @@ namespace Ascension
         public string wingClip = "SFX/wing_flaps";
 
         public bool Done { get; private set; }
+        public bool Breathing => breathing;   // fire is coming out right now
 
         Transform model, mouth, snout, snoutFwd;
         // Jaw: the lower jaw's vertices (weights painted in Blender as vertex colour R) swing open around a hinge.

@@ -2,7 +2,8 @@
 
 > **XR final project (December 2026): Level 2, "The Test of Faith", is in [`Level2-Unity-VR/`](Level2-Unity-VR/).**
 > A phone-VR chapter built in Unity 6.3 for Android (Google Cardboard) and Windows PC: walk on water by keeping your
-> eyes on the Light. Source code, controls and build steps are in its [README](Level2-Unity-VR/README.md);
+> eyes on the Light. On PC the webcam tracks your whole body (walk in place, raise a shield, reach, pray, nod) and the
+> microphone hears your breath and voice. Source code, controls and build steps are in its [README](Level2-Unity-VR/README.md);
 > the playable Android APK and Windows build are in [`Level2-Unity-VR/Release/`](Level2-Unity-VR/Release/).
 
 A single-player, story-driven game built in **Unreal Engine 5**. The player takes up

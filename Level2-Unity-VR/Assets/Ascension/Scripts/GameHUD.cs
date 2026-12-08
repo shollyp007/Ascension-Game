@@ -116,7 +116,7 @@ namespace Ascension
             cardPanel.SetActive(false);
 
             // Controls panel.
-            controlsPanel = Img(transform, "Controls", new Color(0.03f, 0.05f, 0.07f, 0.94f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1180, 680)).gameObject;   // wide enough for the longest controls line
+            controlsPanel = Img(transform, "Controls", new Color(0.03f, 0.05f, 0.07f, 0.94f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1240, 800)).gameObject;   // wide enough for the longest controls line
             controlsText = Txt(controlsPanel.transform, "Text", 28, cream, TextAnchor.UpperLeft, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-100, -80));
             controlsText.text = ControlsText("PAUSED", "Click or press ESC to carry on     ·     Q to quit the game");
             controlsPanel.SetActive(false);
@@ -142,7 +142,9 @@ namespace Ascension
             "                           3 \"Lord, save me!\"  4 \"Yes\"\n" +
             "<color=#E3BE72>H</color>                     shake your head in fear (see what happens)\n" +
             "<color=#E3BE72>F</color>  fast-forward (4x)    <color=#E3BE72>C</color>  next creature    <color=#E3BE72>V</color>  watch it\n" +
-            "<color=#E3BE72>B</color>  creature close-up    <color=#E3BE72>K</color>  feature labels\n\n" +
+            "<color=#E3BE72>B</color>  creature close-up    <color=#E3BE72>K</color>  feature labels    <color=#E3BE72>W</color>  webcam view\n" +
+            "<color=#9FB4B2>WEBCAM BODY:</color> walk in place = walk  ·  both arms up = shield (S)  ·  lean = dodge\n" +
+            "      one arm up = reach for His hand  ·  fold hands = pray (P)  ·  nod = yes  ·  breathe out = calm (E)\n\n" +
             $"<color=#9FB4B2>{footer}</color>";
 
         // ---------------- public API ----------------

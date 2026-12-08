@@ -32,6 +32,26 @@ Builds are in the [`Release/`](Release/) folder (download each file with the "Do
 
 Test keys (editor and PC build): **F** 4× speed · **C** send the next creature · hold **V** turn toward the creature · **B** creature showcase (hovers and breathes fire).
 
+## Full-body interaction (PC + webcam)
+
+On a computer with a webcam, the player's own body drives the game. Google's **BlazePose** model runs inside Unity
+(Inference Engine, on the GPU) and tracks 33 points on the body every frame; a small mirror view in the corner
+shows what the camera sees (W hides it, J switches camera; virtual cameras such as OBS, vMix and NDI are skipped).
+
+| You do this | In the game | Keyboard stand-in |
+| --- | --- | --- |
+| Fold your hands in front of your chest | John prays before the first step; the plank appears | P |
+| Nod your head | "Yes": John steps onto the plank; Mara answers | 4 |
+| Walk in place (knees, or arms if your legs are out of view) | John walks on the water toward the Light | (walks by itself without a webcam) |
+| Raise both arms | The golden shield of faith blocks the dragon's fire | hold S |
+| Lean your body left or right | John dodges the flames | none |
+| Reach one arm up high | John takes His hand when sinking | Space |
+| Shake your head in fear | John sinks fast, then falls | H |
+| Say "Lord, save me!" | Windows speech recognition: John cries out and is lifted | Space |
+| Breathe out slowly into the microphone | The storm calms ("Peace, be still") | hold E |
+
+The journal at the end counts the steps you walked and the fire your shield blocked.
+
 ## Features
 
 | Feature | Type | Where it happens |
@@ -44,7 +64,9 @@ Test keys (editor and PC build): **F** 4× speed · **C** send the next creature
 | Animation and chase | Basic | Rigged dragon and pterosaur fly at you, jaws open, breathe fire |
 | UI button and web link | Basic | BEGIN button; read the passage on Bible Gateway |
 | Real-time lighting change | Advanced | Sunset to storm, lightning, firelight |
-| Speech recognition | Advanced | Mara answers what you say |
+| Speech recognition | Advanced | Mara answers what you say (Android and Windows) |
+| Webcam body tracking (BlazePose AI) | Advanced | Pray, walk in place, shield, dodge, reach, nod/shake |
+| Microphone breath sensing | Advanced | Breathe out slowly to calm the storm |
 | Scene transition | Advanced | The desert floods into the sea |
 
 ## Project structure
@@ -78,6 +100,7 @@ Android settings: package `com.olusolaadeaga.ascensionvr`, IL2CPP ARM64, min API
 - Code written with AI assistance (Anthropic Claude). Character voices and key art generated with Higgsfield.
   Creature models generated with Meshy AI, then rigged and animated with OpenAI Codex in Blender.
 - Google Cardboard XR Plugin for Unity (Apache 2.0).
+- BlazePose models by Google (MediaPipe, Apache 2.0), run with Unity's Inference Engine sample code (Unity-Technologies/inference-engine-samples).
 - Scripture taken from the New King James Version®. Copyright © 1982 by Thomas Nelson. Used by permission. All rights reserved.
 
 ## Licence
