@@ -13,7 +13,7 @@ Runs on **Android in a Cardboard-style viewer** and on **Windows PC** (mouse loo
 
 ## Download and play
 
-Builds are attached to the [Releases](https://github.com/shollyp007/Ascension-Game/releases) page of this repo:
+Builds are in the [`Release/`](Release/) folder (download each file with the "Download raw file" button):
 
 | Platform | File | How to run |
 | --- | --- | --- |

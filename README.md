@@ -3,7 +3,7 @@
 > **XR final project (December 2026): Level 2, "The Test of Faith", is in [`Level2-Unity-VR/`](Level2-Unity-VR/).**
 > A phone-VR chapter built in Unity 6.3 for Android (Google Cardboard) and Windows PC: walk on water by keeping your
 > eyes on the Light. Source code, controls and build steps are in its [README](Level2-Unity-VR/README.md);
-> the playable Android APK and Windows build are on the [Releases](https://github.com/shollyp007/Ascension-Game/releases) page.
+> the playable Android APK and Windows build are in [`Level2-Unity-VR/Release/`](Level2-Unity-VR/Release/).
 
 A single-player, story-driven game built in **Unreal Engine 5**. The player takes up
 one of three lives — a prophet, a high-school student, or a nurse — and climbs a
