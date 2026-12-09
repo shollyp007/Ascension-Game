@@ -135,14 +135,14 @@ namespace Ascension
             $"<size=40><color=#E3BE72><b>{heading}</b></color></size>\n\n" +
             "<color=#E3BE72>MOUSE</color>            look around (this is how you move your eyes)\n" +
             "<color=#E3BE72>ARROW KEYS</color>   look around without a mouse\n" +
+            "<color=#E3BE72>W</color>                     step onto the plank, then HOLD W to walk on the\n" +
+            "                           water towards Mara (keep the Light in the centre)\n" +
             "<color=#E3BE72>SPACE / CLICK</color>  act: step onto the plank, cry out \"Lord, save me!\"\n" +
-            "<color=#E3BE72>WALKING</color>        you walk on the water by yourself while the\n" +
-            "                           Light stays in the centre of your view\n" +
             "<color=#E3BE72>1  2  3  4</color>          speak to Mara: 1 \"I'm afraid\"  2 \"I trust Him\"\n" +
             "                           3 \"Lord, save me!\"  4 \"Yes\"\n" +
             "<color=#E3BE72>H</color>                     shake your head in fear (see what happens)\n" +
             "<color=#E3BE72>F</color>  fast-forward (4x)    <color=#E3BE72>C</color>  next creature    <color=#E3BE72>V</color>  watch it\n" +
-            "<color=#E3BE72>B</color>  creature close-up    <color=#E3BE72>K</color>  feature labels    <color=#E3BE72>W</color>  webcam view\n" +
+            "<color=#E3BE72>B</color>  creature close-up    <color=#E3BE72>K</color>  feature labels    <color=#E3BE72>O</color>  webcam view\n" +
             "<color=#9FB4B2>WEBCAM BODY:</color> walk in place = walk  ·  both arms up = shield (S)  ·  lean = dodge\n" +
             "      one arm up = reach for His hand  ·  fold hands = pray (P)  ·  nod = yes  ·  breathe out = calm (E)\n\n" +
             $"<color=#9FB4B2>{footer}</color>";

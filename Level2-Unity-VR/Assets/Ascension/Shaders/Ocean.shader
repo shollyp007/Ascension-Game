@@ -5,8 +5,8 @@ Shader "Ascension/Ocean"
 {
     Properties
     {
-        _DeepColor ("Deep water", Color) = (0.016, 0.075, 0.1, 1)
-        _ShallowColor ("Body (crests)", Color) = (0.05, 0.23, 0.26, 1)
+        _DeepColor ("Deep water", Color) = (0.006, 0.035, 0.06, 1)
+        _ShallowColor ("Body (crests)", Color) = (0.03, 0.15, 0.19, 1)
         _SSSColor ("Light through crests", Color) = (0.08, 0.42, 0.40, 1)
         _FoamColor ("Foam", Color) = (0.92, 0.96, 0.98, 1)
         _SkyColor ("Sky colour (storm)", Color) = (0.18, 0.22, 0.27, 1)
@@ -85,7 +85,7 @@ Shader "Ascension/Ocean"
                 Light L = GetMainLight();
 
                 float NdotV = saturate(dot(N, V));
-                float F = 0.02 + 0.98 * pow(1.0 - NdotV, 5.0);
+                float F = 0.02 + 0.5 * pow(1.0 - NdotV, 5.0);   // keep the deep colour; a full mirror made the far sea look like pale sand
                 float3 R = reflect(-V, N); R.y = abs(R.y);
                 half3 env = GlossyEnvironmentReflection(R, 0.08h, 1.0h);
                 half3 refl = lerp(_SkyColor.rgb, env, _ReflStrength);

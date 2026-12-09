@@ -27,8 +27,8 @@ namespace Ascension.EditorTools
         {
             Directory.CreateDirectory(Out);
             var fireMat = FireMaterial();
-            Make("Dragon", 8f, 0.75f, "SFX/dragon_roar", fireMat, 30);
-            Make("Pterosaur", 6.5f, 1.0f, "SFX/pterosaur_screech", fireMat, 31);
+            Make("Dragon", 8f, 0.75f, "SFX/dragon_roar", fireMat, 31);
+            Make("Pterosaur", 6.5f, 1.0f, "SFX/pterosaur_screech", fireMat, 32);
             AssetDatabase.SaveAssets();
             Debug.Log("[Ascension] Creature prefabs built.");
         }

@@ -26,11 +26,19 @@ namespace Ascension
         [Tooltip("Speech nods and gestures follow this source (found on this object or a parent if empty).")]
         public AudioSource voice;
 
+        [Header("Speech and walking")]
+        [Tooltip("The MetaHuman jaw opens with the voice (lip-sync).")]
+        public float jawOpenDegrees = 13f;
+        [Tooltip("Step length in metres; the legs walk whenever the character root moves.")]
+        public float stride = 0.62f;
+
         Animator anim;
         Transform hips, spine, chest, upperChest, neck, head;
         readonly Transform[] upper = new Transform[2], lower = new Transform[2], hand = new Transform[2], clav = new Transform[2];
         Transform[] driven; Quaternion[] rest;
-        float yaw, pitch, talk, gesture, seed;
+        float yaw, pitch, talk, gesture, seed, mouth, walkK, walkPh;
+        Transform jaw; Vector3 lastPos; Quaternion jawRest;
+        readonly Transform[] thigh = new Transform[2], shin = new Transform[2], foot = new Transform[2];
         readonly float[] samples = new float[128];
 
         void Awake() { if (!Init()) enabled = false; }
@@ -50,7 +58,13 @@ namespace Ascension
             upperChest = Bone(HumanBodyBones.UpperChest) ?? chest; neck = Bone(HumanBodyBones.Neck); head = Bone(HumanBodyBones.Head);
             upper[0] = Bone(HumanBodyBones.LeftUpperArm); lower[0] = Bone(HumanBodyBones.LeftLowerArm); hand[0] = Bone(HumanBodyBones.LeftHand); clav[0] = Bone(HumanBodyBones.LeftShoulder);
             upper[1] = Bone(HumanBodyBones.RightUpperArm); lower[1] = Bone(HumanBodyBones.RightLowerArm); hand[1] = Bone(HumanBodyBones.RightHand); clav[1] = Bone(HumanBodyBones.RightShoulder);
-            driven = new[] { hips, spine, chest, upperChest, neck, head, upper[0], lower[0], upper[1], lower[1], clav[0], clav[1] };
+            thigh[0] = Bone(HumanBodyBones.LeftUpperLeg); shin[0] = Bone(HumanBodyBones.LeftLowerLeg); foot[0] = Bone(HumanBodyBones.LeftFoot);
+            thigh[1] = Bone(HumanBodyBones.RightUpperLeg); shin[1] = Bone(HumanBodyBones.RightLowerLeg); foot[1] = Bone(HumanBodyBones.RightFoot);
+            foreach (var t in GetComponentsInChildren<Transform>(true))
+                if (t.name == "FACIAL_C_Jaw" || (jaw == null && t.name.ToLower().Contains("jaw") && !t.name.ToLower().Contains("jawline"))) jaw = t;
+            if (jaw) jawRest = jaw.localRotation;
+            lastPos = transform.position;
+            driven = new[] { hips, spine, chest, upperChest, neck, head, upper[0], lower[0], upper[1], lower[1], clav[0], clav[1], thigh[0], shin[0], foot[0], thigh[1], shin[1], foot[1] };
             rest = new Quaternion[driven.Length];
             for (int i = 0; i < driven.Length; i++) if (driven[i]) rest[i] = driven[i].localRotation;
             seed = Random.value * 10f;
@@ -63,6 +77,12 @@ namespace Ascension
         {
             for (int i = 0; i < driven.Length; i++) if (driven[i]) driven[i].localRotation = rest[i];
             float t = Time.time + seed;
+            float dt = Mathf.Max(Time.deltaTime, 0.0001f);
+            // Walking: the legs step whenever the character moves (she used to glide).
+            Vector3 mv = transform.position - lastPos; lastPos = transform.position;
+            float horiz = new Vector2(mv.x, mv.z).magnitude;
+            walkK = Mathf.MoveTowards(walkK, horiz / dt > 0.08f ? 1f : 0f, dt * 3f);
+            walkPh += horiz / Mathf.Max(0.1f, stride) * Mathf.PI;
             Vector3 up = transform.up, right = transform.right, fwd = transform.forward;
 
             // Speech level -> talk amount (smoothed).
@@ -97,6 +117,23 @@ namespace Ascension
                 Aim(lower[s], hand[s], transform.TransformDirection(fa));
             }
 
+            if (walkK > 0.001f)
+            {
+                Vector3 r = transform.right;
+                for (int s = 0; s < 2; s++)
+                {
+                    float ph = walkPh + (s == 0 ? 0f : Mathf.PI);
+                    float swing = Mathf.Sin(ph), lift = Mathf.Max(0f, Mathf.Cos(ph));
+                    if (thigh[s]) thigh[s].rotation = Quaternion.AngleAxis(-swing * 24f * walkK - lift * 8f * walkK, r) * thigh[s].rotation;
+                    if (shin[s]) shin[s].rotation = Quaternion.AngleAxis(lift * 38f * walkK, r) * shin[s].rotation;
+                    if (foot[s]) foot[s].rotation = Quaternion.AngleAxis(-lift * 12f * walkK + swing * 6f * walkK, r) * foot[s].rotation;
+                    // arms swing against the legs
+                    if (upper[s]) upper[s].rotation = Quaternion.AngleAxis(swing * 14f * walkK, r) * upper[s].rotation;
+                }
+                if (hips) hips.rotation = Quaternion.AngleAxis(Mathf.Sin(walkPh) * 5f * walkK, up) * hips.rotation;
+                if (spine) spine.rotation = Quaternion.AngleAxis(-Mathf.Sin(walkPh) * 4f * walkK, up) * Quaternion.AngleAxis(3f * walkK, right) * spine.rotation;
+            }
+
             // Head and neck look at the target, with small nods while speaking.
             var target = lookTarget ? lookTarget : (Camera.main ? Camera.main.transform : null);
             float wantYaw = 0f, wantPitch = 0f;
@@ -112,6 +149,14 @@ namespace Ascension
             var look = Quaternion.AngleAxis(yaw, up) * Quaternion.AngleAxis(pitch + nod, right);
             if (neck) neck.rotation = Quaternion.Slerp(Quaternion.identity, look, 0.4f) * neck.rotation;
             if (head) head.rotation = Quaternion.Slerp(Quaternion.identity, look, 0.6f) * head.rotation;
+
+            // Lip-sync: the jaw follows the loudness of her voice (fast attack, softer release).
+            mouth = Mathf.Lerp(mouth, level, 1f - Mathf.Exp(-dt * (level > mouth ? 22f : 12f)));
+            if (jaw)
+            {
+                jaw.localRotation = jawRest;
+                jaw.rotation = Quaternion.AngleAxis(mouth * jawOpenDegrees, transform.right) * jaw.rotation;
+            }
         }
 
         static void Aim(Transform bone, Transform child, Vector3 worldDir)

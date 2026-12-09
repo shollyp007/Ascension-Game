@@ -186,3 +186,30 @@ Built and tested in the Unity editor (Play mode, no errors). All added at runtim
 - BreathSensor.cs (microphone, steady breath out) and PcSpeech.cs (Windows KeywordRecognizer -> VoiceInput.Push).
 - Level2Sequence: Pray() before the plank (P), nod = step (4), walk only while walking in place (when a body is tracked), fire -> shield (S) / lean dodge / burn (orange vignette + sinking), reach = cry out, webcam head shake when afraid = fall path, BreatheCalm() before "Peace, be still" (E); journal shows steps and fire blocked.
 - New Mara lines voiced on Higgsfield (Celine, ElevenLabs): mara_l2_28 pray, 29 Amen, 30 breathe after rescue, 31 breathe at the end.
+
+
+## 21. Polish pass: deep sea, guidance, creatures, Meshy John (9 Dec 2026)
+Asked by Sola: creatures looked stiff, the ocean "lost the deep" (it read as pale sand), creatures came too late,
+stepping onto the plank and walking on the water were not clear, and his new Meshy characters should replace the old ones.
+- **Deep sea:** `Ocean.shader` darker deep/crest colours and a gentler Fresnel (0.02 + 0.5·(1−N·V)^5, was a near-mirror that
+  reflected the bright sky as a pale plain); `SeaDetail` darker storm sky colour and a wide dark "Deep Sea Horizon" plane under
+  the moving wave patch (no environment reflections) so past the waves you always see deep water.
+- **Creatures come early:** the Dragon ~6 s into the walk (or 8% progress), the Pterosaur 13 s after it, whatever the progress
+  (also fixes QA B2: the Pterosaur was skipped on a perfect run).
+- **Creature animation re-done in Blender** (`/SourceArt` backups in `SourceArt/Creatures/backup_2026-12-09_preanim`): a procedural,
+  phase-lagged wingbeat (shoulder → forewing → hand → tip, fast downstroke, the hand folds on the upstroke), body bob and pitch,
+  neck counter-motion, travelling tail wave, trailing legs. The Dragon's left wing (modelled swept back) is brought to mirror the
+  right one. Fly loops are frames 1–31 (Dragon) and 1–32 (Pterosaur), JawOpen 40–41 as before (`CreatureSetup`).
+- **Plank guidance:** a bobbing golden arrow points down at the plank with glowing footprints and a pulsing ring; objective
+  "Step onto the plank: walk forward onto the glowing footprints"; **W** (or Enter) steps on, as do nod / look-and-hold / SPACE.
+- **Walking on the water:** on a computer you now **hold W** to walk (or walk in place with the webcam); the phone still walks
+  while you look at the Light. A trail of soft golden lights floats on the waves from John's feet to Mara and on to the Light.
+  Objective "Walk on the water to Mara and the Light". The webcam-view toggle moved from W to **O**.
+- **Meshy John** (Sola's rigged African American John from Meshy AI, in Downloads/John_Meshy): Blender added a `MouthOpen`
+  shape key (lower jaw rotates ~10° about the jaw hinge), textures reduced to 2K, exported with the 32-frame in-place walk →
+  `Characters/John/John.fbx`; **Ascension → Set Up Meshy John** makes `Resources/Characters/John.prefab` (Legacy "Walk").
+  `PlayerBody` uses it when present (primitives otherwise): head and neck hidden for first person, walk clip while moving,
+  arms hang naturally at rest, two-bone IK raises the real hands for "look at your hands" (palms turning), jaw follows John's voice.
+- **Mara (MetaHuman):** `HumanoidIdle` now opens `FACIAL_C_Jaw` with her voice (lip-sync) and walks with procedural steps
+  (leg swing, knee lift, arm swing, hip turn) whenever she moves instead of gliding. A Meshy Mara was NOT found in Downloads
+  (only John and an October horse .glb); when Sola provides it, repeat the John steps for her.

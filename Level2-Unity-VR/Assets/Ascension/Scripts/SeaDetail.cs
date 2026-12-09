@@ -33,6 +33,20 @@ namespace Ascension
                 mat.SetTextureScale("_BaseMap", new Vector2(22f, 22f));
             }
             storm = FindAnyObjectByType<StormController>();
+            // The deep: a wide dark sea floor-to-horizon plane under the moving wave mesh, so past the
+            // wave patch (and through any gap) the eye always sees deep water, never sand or pale sky.
+            var deep = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            deep.name = "Deep Sea Horizon"; Destroy(deep.GetComponent<Collider>());
+            deep.transform.SetParent(transform, false);
+            deep.transform.localPosition = new Vector3(0f, -0.35f, 0f);
+            deep.transform.localScale = new Vector3(120f, 1f, 120f);
+            var dm = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            dm.SetColor("_BaseColor", new Color(0.008f, 0.04f, 0.06f)); dm.SetFloat("_Smoothness", 0.3f); dm.SetFloat("_Metallic", 0f);
+            // no mirror: a glossy plane at grazing angles reflects the bright sky and reads as pale sand
+            dm.SetFloat("_EnvironmentReflections", 0f); dm.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
+            dm.SetFloat("_SpecularHighlights", 0f); dm.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
+            deep.GetComponent<Renderer>().sharedMaterial = dm;
+            deep.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
             spray = Particles("Wave Spray", 0.05f, 0.22f, new Color(0.85f, 0.92f, 0.95f, 0.55f), 1.2f, 2.6f);
             var sh = spray.shape; sh.shapeType = ParticleSystemShapeType.Box; sh.scale = new Vector3(60f, 0.2f, 60f);
@@ -76,7 +90,7 @@ namespace Ascension
                 mat.SetFloat("_Storm", s);
                 // Calm: mirror the evening sky. Storm: a dark sky colour instead of the bright desert sky probe.
                 mat.SetFloat("_ReflStrength", Mathf.Lerp(1f, 0f, Mathf.InverseLerp(0.15f, 0.6f, s)));
-                mat.SetColor("_SkyColor", Color.Lerp(new Color(0.45f, 0.5f, 0.58f), new Color(0.24f, 0.29f, 0.36f), s));
+                mat.SetColor("_SkyColor", Color.Lerp(new Color(0.30f, 0.38f, 0.46f), new Color(0.08f, 0.12f, 0.17f), s));
                 mat.SetFloat("_BumpScale", Mathf.Lerp(0.45f, 0.9f, s));
                 float flash = 0f;
                 if (storm && storm.flash) flash = storm.flash.intensity * 0.1f;

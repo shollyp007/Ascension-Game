@@ -12,7 +12,7 @@ namespace Ascension
     // From those points this class reads the gestures the level asks for:
     //   walking in place, both arms raised (shield), leaning (dodge), one arm reaching up,
     //   hands folded (pray), a nod (yes) and a head shake (no).
-    // A small mirror view in the corner shows the player what the camera sees. W hides or shows it.
+    // A small mirror view in the corner shows the player what the camera sees. O hides or shows it.
     public class BodyTracker : MonoBehaviour
     {
         public static BodyTracker Instance { get; private set; }
@@ -338,7 +338,7 @@ namespace Ascension
         void Update()
         {
             var kb = UnityEngine.InputSystem.Keyboard.current;
-            if (kb != null && kb.wKey.wasPressedThisFrame && previewRoot) previewRoot.SetActive(!previewRoot.activeSelf);
+            if (kb != null && kb.oKey.wasPressedThisFrame && previewRoot) previewRoot.SetActive(!previewRoot.activeSelf);
             if (kb != null && kb.jKey.wasPressedThisFrame && Running && WebCamTexture.devices.Length > 1) { camIndex++; StartCamera(); }
             if (!Running && statusText) statusText.text = "BODY  ·  " + Status;
         }

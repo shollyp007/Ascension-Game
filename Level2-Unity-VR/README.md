@@ -26,6 +26,8 @@ Builds are in the [`Release/`](Release/) folder (download each file with the "Do
 | --- | --- | --- |
 | Look | Turn your head | Mouse (or arrow keys) |
 | Act / select | Look at a target and hold (dwell), or tap the screen | Space or left click |
+| Step onto the plank | Look down at the glowing footprints and hold | W (or Space while looking down) |
+| Walk on the water to Mara | Keep the Light in view (you walk by yourself) | Hold W, eyes on the Light (golden lights on the water show the way) |
 | Cry out "Lord, save me!" | Say it out loud | Press Space |
 | Pause / controls | — | Tab or Esc (Q quits from pause) |
 | Feature labels for the demo | — | K |
@@ -36,13 +38,13 @@ Test keys (editor and PC build): **F** 4× speed · **C** send the next creature
 
 On a computer with a webcam, the player's own body drives the game. Google's **BlazePose** model runs inside Unity
 (Inference Engine, on the GPU) and tracks 33 points on the body every frame; a small mirror view in the corner
-shows what the camera sees (W hides it, J switches camera; virtual cameras such as OBS, vMix and NDI are skipped).
+shows what the camera sees (O hides it, J switches camera; virtual cameras such as OBS, vMix and NDI are skipped).
 
 | You do this | In the game | Keyboard stand-in |
 | --- | --- | --- |
 | Fold your hands in front of your chest | John prays before the first step; the plank appears | P |
-| Nod your head | "Yes": John steps onto the plank; Mara answers | 4 |
-| Walk in place (knees, or arms if your legs are out of view) | John walks on the water toward the Light | (walks by itself without a webcam) |
+| Nod your head | "Yes": John steps onto the plank; Mara answers | W / 4 |
+| Walk in place (knees, or arms if your legs are out of view) | John walks on the water toward the Light | hold W |
 | Raise both arms | The golden shield of faith blocks the dragon's fire | hold S |
 | Lean your body left or right | John dodges the flames | none |
 | Reach one arm up high | John takes His hand when sinking | Space |

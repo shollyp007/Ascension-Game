@@ -206,7 +206,8 @@ namespace Ascension
             if (bt && bt.Running)
                 switch (h)
                 {
-                    case "Look down at the plank (hold) or tap": return "NOD YES to step onto the plank  (or look down and press SPACE)";
+                    case "Look down at the plank (hold) or tap": return "NOD YES to step onto the plank  (or press W)";
+                    case "Look at the Light to walk": return "WALK IN PLACE to walk on the water towards Mara  (or hold W)";
                     case "You are sinking. Cry out: look up and hold, or tap": return "You are sinking! REACH ONE ARM UP for His hand, or say \"Lord, save me!\"  (SPACE)";
                     case "You are going under! Cry out: \"Lord, save me!\"": return "You are going under! REACH UP now, or cry out \"Lord, save me!\"  (SPACE)";
                     case "Look back to the Light... or cry out": return "Turn back to the Light... or reach up for His hand";
@@ -214,9 +215,9 @@ namespace Ascension
             switch (h)
             {
                 case "Look at Mara": return "Move the MOUSE to look at Mara";
-                case "Look down at the plank (hold) or tap": return "Look down at the glowing plank and press SPACE";
+                case "Look down at the plank (hold) or tap": return "Press  W  to step forward onto the plank  (or look down at it and press SPACE)";
                 case "Look down at your hands": return "Move the MOUSE down to look at your hands";
-                case "Look at the Light to walk": return "Keep the Light in the centre of your view. You will walk to it";
+                case "Look at the Light to walk": return "HOLD  W  to walk on the water towards Mara  ·  keep the Light in the centre";
                 case "Eyes on the Light": return "Eyes on the Light! Turn back to it with the MOUSE";
                 case "Look back to the Light... or cry out": return "Turn back to the Light... or press SPACE to cry out";
                 case "You are sinking. Cry out: look up and hold, or tap": return "You are sinking! Press SPACE to cry out \"Lord, save me!\"";
@@ -228,6 +229,107 @@ namespace Ascension
         }
 
         void Objective(string s) { if (hud) hud.SetObjective(s); }
+
+        // ---------------- Guidance: where to step, and the way across the water ----------------
+        static Material s_glowMat;
+        static Material GlowMat()
+        {
+            if (s_glowMat) return s_glowMat;
+            const int N = 64; var t = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < N; y++) for (int x = 0; x < N; x++)
+            {
+                float dx = (x + 0.5f) / N * 2f - 1f, dy = (y + 0.5f) / N * 2f - 1f;
+                float a = Mathf.Clamp01(1f - Mathf.Sqrt(dx * dx + dy * dy)); t.SetPixel(x, y, new Color(1, 1, 1, a * a));
+            }
+            t.Apply();
+            s_glowMat = new Material(Shader.Find("Sprites/Default")) { mainTexture = t };
+            return s_glowMat;
+        }
+        static GameObject Quad(string n, Transform parent, Color c, Material m)
+        {
+            var q = GameObject.CreatePrimitive(PrimitiveType.Quad); q.name = n; Destroy(q.GetComponent<Collider>());
+            q.transform.SetParent(parent, false);
+            var r = q.GetComponent<Renderer>(); r.sharedMaterial = m; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.material = new Material(m) { color = c };   // own instance: bright and reliable on every platform
+            return q;
+        }
+
+        // A bobbing golden arrow over the near end of the plank and two glowing footprints on it.
+        GameObject BuildStepGuide()
+        {
+            var root = new GameObject("Step Guide");
+            Vector3 near = plank.position - plank.forward * (plankFullScale.z * 0.5f - 0.45f);
+            root.transform.position = new Vector3(near.x, 0f, near.z);
+            root.transform.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(plank.forward, Vector3.up));
+            var gold = new Color(1f, 0.9f, 0.55f, 1f);
+            var arrowM = new Material(Shader.Find("Sprites/Default")) { color = new Color(1f, 0.8f, 0.4f) };
+            var arrow = new GameObject("Arrow"); arrow.transform.SetParent(root.transform, false); arrow.transform.localPosition = new Vector3(0, 1.1f, 0.55f);
+            var shaft = GameObject.CreatePrimitive(PrimitiveType.Cylinder); Destroy(shaft.GetComponent<Collider>());
+            shaft.transform.SetParent(arrow.transform, false); shaft.transform.localScale = new Vector3(0.06f, 0.16f, 0.06f); shaft.transform.localPosition = new Vector3(0, 0.2f, 0);
+            shaft.GetComponent<Renderer>().sharedMaterial = arrowM;
+            for (int s = -1; s <= 1; s += 2)
+            {   // the arrow head: two slanted bars making a "V" pointing down
+                var bar = GameObject.CreatePrimitive(PrimitiveType.Cube); Destroy(bar.GetComponent<Collider>());
+                bar.transform.SetParent(arrow.transform, false);
+                bar.transform.localScale = new Vector3(0.06f, 0.24f, 0.06f);
+                bar.transform.localPosition = new Vector3(s * 0.075f, 0.02f, 0);
+                bar.transform.localRotation = Quaternion.Euler(0, 0, -s * 40f);   // a "V": the arrow points down at the plank
+                bar.GetComponent<Renderer>().sharedMaterial = arrowM;
+            }
+            var halo = Quad("Halo", arrow.transform, new Color(1f, 0.8f, 0.45f, 0.55f), GlowMat());
+            halo.transform.localScale = Vector3.one * 0.7f; halo.transform.localPosition = new Vector3(0, 0.12f, 0);
+            for (int f = 0; f < 2; f++)
+            {
+                var fp = Quad("Footprint", root.transform, gold, GlowMat());
+                fp.transform.localPosition = new Vector3(f == 0 ? -0.12f : 0.12f, 0.095f, f == 0 ? -0.05f : 0.12f);
+                fp.transform.localRotation = Quaternion.Euler(90f, 0, 0);
+                fp.transform.localScale = new Vector3(0.16f, 0.32f, 1f);
+            }
+            var ring = Quad("Step Here", root.transform, new Color(1f, 0.8f, 0.45f, 0.5f), GlowMat());
+            ring.transform.localPosition = new Vector3(0, 0.09f, 0.03f); ring.transform.localRotation = Quaternion.Euler(90f, 0, 0);
+            ring.transform.localScale = new Vector3(0.9f, 0.9f, 1f);
+            return root;
+        }
+        void AnimateStepGuide(GameObject g)
+        {
+            if (!g) return;
+            var a = g.transform.Find("Arrow");
+            if (a) { a.localPosition = new Vector3(0, 1.05f + Mathf.Sin(Time.time * 3.2f) * 0.12f, 0.55f); a.Rotate(0, 60f * Time.deltaTime, 0, Space.Self); }
+            float p = 0.75f + 0.25f * Mathf.Sin(Time.time * 4f);
+            var ring = g.transform.Find("Step Here"); if (ring) ring.localScale = new Vector3(0.9f * p, 0.9f * p, 1f);
+        }
+
+        // A trail of soft golden lights on the water from John's feet to Mara and on to the Light.
+        const int PathDots = 16;
+        GameObject BuildWaterPath()
+        {
+            var root = new GameObject("Water Path");
+            for (int i = 0; i < PathDots; i++)
+            {
+                var d = Quad("Path Light " + i, root.transform, new Color(1f, 0.85f, 0.5f, 0.6f), GlowMat());
+                d.transform.localRotation = Quaternion.Euler(90f, 0, 0);
+            }
+            return root;
+        }
+        void UpdateWaterPath(GameObject path, Vector3 from, Vector3 maraPos, Vector3 goal, float focus, bool moving)
+        {
+            if (!path) return;
+            float t = Time.time;
+            for (int i = 0; i < PathDots; i++)
+            {
+                var tr = path.transform.GetChild(i);
+                float s = 1.2f + i * 1.25f - Mathf.Repeat(t * (moving ? 1.4f : 0.5f), 1.25f);   // the lights drift forward, like steps
+                Vector3 dir = (new Vector3(maraPos.x, 0, maraPos.z) - new Vector3(from.x, 0, from.z));
+                Vector3 p = s < dir.magnitude ? from + dir.normalized * s
+                                              : new Vector3(maraPos.x, 0, maraPos.z) + (new Vector3(goal.x, 0, goal.z) - new Vector3(maraPos.x, 0, maraPos.z)).normalized * (s - dir.magnitude);
+                p.y = (water ? water.HeightAt(p.x, p.z, t) + water.transform.position.y : 0f) + 0.14f;
+                tr.position = p;
+                float sz = Mathf.Lerp(0.75f, 0.45f, i / (float)PathDots);
+                tr.localScale = new Vector3(sz, sz, 1f);
+                float a = Mathf.Lerp(0.35f, 0.95f, focus) * (1f - i / (float)PathDots * 0.6f) * Mathf.Clamp01(s / 1.5f);
+                tr.GetComponent<Renderer>().material.color = new Color(1f, 0.88f, 0.55f, a);
+            }
+        }
         void Feat(string name, string level = "BASIC") { if (hud) hud.Feature(name, level); }
         void Hold(string id, float seconds) { holdId = id; holdNeed = seconds; }
 
@@ -266,13 +368,16 @@ namespace Ascension
                 if (plankGlow) plankGlow.intensity = 2.5f * k;
             });
 
-            Objective("Step onto the plank");
+            Objective("Step onto the plank: walk forward onto the glowing footprints");
+            var guide = BuildStepGuide();
             Say("Mara: Step onto it, John.", "Look down at the plank (hold) or tap"); Hold("plank", stepDwell);
             voice.Begin(); voiceYes = false; if (bodyT) bodyT.ConsumeNod();
             bool nodded = false;
             while (!(gaze.Holding("plank", stepDwell) || voiceYes || (nodded = bodyT && bodyT.ConsumeNod()) ||
-                     (gaze.ActionPressedThisFrame && (gaze.LookingAt("plank") || (hud && gaze.transform.forward.y < -0.25f)))))
-                yield return null;
+                     (gaze.ActionPressedThisFrame && (gaze.LookingAt("plank") || (hud && gaze.transform.forward.y < -0.25f))) ||
+                     (hud && (Key(k => k.wKey) || Key(k => k.enterKey)))))
+            { AnimateStepGuide(guide); yield return null; }
+            if (guide) Destroy(guide);
             Hold(null, 1f);
             if (nodded) FeatOnce("Head gesture (webcam AI): nod YES and John steps out", "ADVANCED");
             Feat("Move an object to a target spot: John steps onto the plank");
@@ -325,7 +430,7 @@ namespace Ascension
             Vector3 lightScale = theLight.localScale;
             yield return Animate(2f, k => theLight.localScale = lightScale * Mathf.Max(0.01f, k));
             yield return Line("Mara: Do you see the Light? Come. Keep your eyes on Him.", 4f);
-            Objective("Walk on the water to the Light");
+            Objective("Walk on the water to Mara and the Light");
             Feat("Move fast and slow: walking speed follows your gaze on the Light");
             Say("", "Look at the Light to walk");
 
@@ -382,12 +487,13 @@ namespace Ascension
             shake.Consume(); shake.armed = true;   // from here, a fearful head shake puts John under
             baseX = rig.position.x; dodgeX = 0f; stormCalm = 0f;
             if (bodyT) { bodyT.ConsumeReach(); bodyT.ConsumeShake(); bodyT.ConsumeNod(); stepsAtStart = bodyT.Steps; }
-            int creaturesSent = 0; float lastCreatureAt = -100f; bool warned = false;
+            int creaturesSent = 0; float lastCreatureAt = -100f, walkClock = 0f; bool warned = false;
+            var path = BuildWaterPath();
 
             while (progress < 1f)
             {
                 float dt = Time.deltaTime;
-                walkTime += dt;
+                walkTime += dt; walkClock += dt;
                 Transform c = gaze.transform;
 
                 float ang = Vector3.Angle(c.forward, (goal + Vector3.up * 2f) - c.position);
@@ -414,8 +520,9 @@ namespace Ascension
                 if (fallDeadline > 0f && Time.time > fallDeadline) { BeginFall(); yield break; }
 
                 // Fear creatures fly in one after the other: the Dragon from the right, then the Pterosaur from the left.
-                if (creaturesSent == 0 && (progress >= 0.22f || forceCreature)) { SendCreature("Dragon", 1f); creaturesSent = 1; forceCreature = false; lastCreatureAt = Time.time; warned = false; }
-                else if (creaturesSent == 1 && (forceCreature || (Time.time - lastCreatureAt > 15f && (progress >= 0.48f || Time.time - lastCreatureAt > 26f))))
+                // They come early (the dragon a few seconds into the walk, the pterosaur soon after), whatever the progress.
+                if (creaturesSent == 0 && (walkClock >= 6f || progress >= 0.08f || forceCreature)) { SendCreature("Dragon", 1f); creaturesSent = 1; forceCreature = false; lastCreatureAt = Time.time; warned = false; }
+                else if (creaturesSent == 1 && (forceCreature || Time.time - lastCreatureAt > 13f))
                 { SendCreature("Pterosaur", -1f); creaturesSent = 2; forceCreature = false; lastCreatureAt = Time.time; warned = false; }
                 if (!warned && creaturesSent > 0 && Time.time - lastCreatureAt > 5.5f && !rescuing)
                 { warned = true; StartCoroutine(Line("Mara: Do not look at them, John! Keep your eyes on the Light!", 3f)); }
@@ -433,7 +540,12 @@ namespace Ascension
 
                 // On a computer with a webcam, John only moves while the player walks in place.
                 bool body = Tracking;
-                float stepK = body ? (bodyT.Stepping ? 1f : 0f) : 1f;
+                // Phone: walking is automatic while you look at the Light. Computer: hold W (or ↑ on the keypad side: walk in place with a webcam).
+                bool pcKeys = hud && !body;
+                bool wHeld = Key(k => k.wKey, true);
+                float stepK = body ? ((bodyT.Stepping || wHeld) ? 1f : 0f) : (pcKeys ? (wHeld ? 1f : 0f) : 1f);
+                if (pcKeys && wHeld && focusS > 0.5f) FeatOnce("Keyboard: hold W to walk on the water towards Mara");
+                UpdateWaterPath(path, rig.position, mara.position, goal, focusS, stepK > 0f && focusS > 0.5f);
                 if (body && bodyT.Stepping && focusS > 0.5f) FeatOnce("Body tracking (webcam AI): walk in place to walk on the water", "ADVANCED");
                 if (!rescuing && focusS > 0.5f && sink < 0.55f)
                     progress = Mathf.Min(1f, progress + walkSpeed * (1f - sink) * stepK * dt / total);
@@ -488,12 +600,14 @@ namespace Ascension
                 else if (sink >= 0.55f) Say(null, "You are sinking. Cry out: look up and hold, or tap");
                 else if (sink > 0.2f) Say(null, "Look back to the Light... or cry out");
                 else if (focusS < 0.5f) Say(null, "Eyes on the Light");
-                else if (body && !bodyT.Stepping && hud) Say(null, "WALK IN PLACE to walk on the water  (keep the Light in the centre)");
+                else if (body && !bodyT.Stepping && !wHeld && hud) Say(null, "WALK IN PLACE to walk on the water towards Mara  (or hold W)");
+                else if (pcKeys && !wHeld) Say(null, "HOLD  W  to walk on the water towards Mara  ·  keep the Light in the centre");
                 else Say(null, "");
 
                 yield return null;
             }
             water.levelOffset = 0f; inWalk = false;
+            if (path) Destroy(path);
             UpdateShield(false, null, 1f); burnK = 0f;
             if (vignette) vignette.color.value = Color.black;
             foreach (var c in creatures) if (c) c.FleeNow();
